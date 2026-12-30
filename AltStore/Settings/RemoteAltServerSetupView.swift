@@ -297,6 +297,8 @@ private extension RemoteAltServerSetupView
         @Environment(\.openURL)
         private var openURL
         
+        private let configurationURL = try? WireGuardLoopback.makeConfigurationFile()
+        
         init(isVPNConnected: Bool = false, advance: @escaping () -> Void)
         {
             self._isVPNConnected = State(initialValue: isVPNConnected)
@@ -304,11 +306,12 @@ private extension RemoteAltServerSetupView
         }
         
         var body: some View {
-            StepPage(title: "Install LocalDevVPN", subtitle: "Remote AltServer requires LocalDevVPN to sideload apps.") {
-                Image("LocalDevVPN")
+            StepPage(title: "Set Up WireGuard", subtitle: "Install WireGuard, add the Loopback tunnel to it, then turn the tunnel on and come back. LocalDevVPN works too if you already have it.") {
+                Image(systemName: "point.3.connected.trianglepath.dotted")
                     .resizable()
                     .scaledToFit()
-                    .frame(maxHeight: 330)
+                    .foregroundStyle(Color(.altSecondary))
+                    .frame(maxHeight: 180)
             } accessory: {
                 if isVPNConnected
                 {
@@ -321,7 +324,12 @@ private extension RemoteAltServerSetupView
                 }
                 else
                 {
-                    SwiftUI.Button("Get LocalDevVPN") { openURL(URL(string: "https://apps.apple.com/app/id6755608044")!) }
+                    SwiftUI.Button("Get WireGuard") { openURL(WireGuardLoopback.appStoreURL) }
+                    
+                    if let configurationURL
+                    {
+                        ShareLink("Add Loopback to WireGuard", item: configurationURL)
+                    }
                     
                     if #available(iOS 26, *)
                     {
@@ -339,13 +347,11 @@ private extension RemoteAltServerSetupView
             }
             .animation(.default, value: isVPNConnected)
             .task {
-                isVPNConnected = await OnDeviceClient.isReachable()
-                
-                // Check VPN status whenever the user comes back to the app.
-                // didBecomeActive rather than willEnterForeground because it also fires when Control Center is dismissed.
-                for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification)
+                // Keep checking, since WireGuard can take a few seconds to connect after the user comes back to the app.
+                while !Task.isCancelled
                 {
                     isVPNConnected = await OnDeviceClient.isReachable()
+                    try? await Task.sleep(for: .seconds(2))
                 }
             }
         }
@@ -388,7 +394,7 @@ private extension RemoteAltServerSetupView
                         Text("VPN")
                             .font(.headline)
                         
-                        Text("Connect to LocalDevVPN while sideloading apps.")
+                        Text("Turn on Loopback in WireGuard (or LocalDevVPN) while sideloading apps.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }

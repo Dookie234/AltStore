@@ -15,7 +15,7 @@ import AltSign
 /// Installs apps and manages provisioning profiles on this device itself, over the loopback VPN. Each operation opens and closes its own tunnel.
 final class OnDeviceClient: Sendable
 {
-    private static let tunnelHost = "10.7.0.1" // The address LocalDevVPN assigns to this device (must match the VPN's configured address).
+    private static let tunnelHost = "10.7.0.1" // The address the VPN (LocalDevVPN or WireGuard) assigns to this device (must match the VPN's configured address).
     private static let tunnelPort: UInt16 = 49152 // The fixed port iOS's pairing service listens on.
     
     private static let tunnelAddress: sockaddr_in = {
@@ -180,11 +180,25 @@ final class OnDeviceClient: Sendable
     @concurrent
     static func isReachable() async -> Bool
     {
-        // Give up if the device hasn't responded in a second. Normally connects in a few ms.
-        let tcpOptions = NWProtocolTCP.Options()
-        tcpOptions.connectionTimeout = 1
+        WireGuardLoopback.shared.beginUsing()
+        defer { WireGuardLoopback.shared.endUsing() }
         
-        let isReachable = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+        // Give up if the device hasn't responded in a second. Normally connects in a few ms.
+        if await self.canConnect(timeout: 1) { return true }
+        
+        // WireGuard only retries its handshake every 5 seconds, so give it time if the tunnel is on but not ready yet.
+        if WireGuardLoopback.isTunnelActive, await self.canConnect(timeout: 6) { return true }
+        
+        Logger.sideload.error("Device not reachable at \(tunnelHost, privacy: .public) — VPN tunnel likely down.")
+        return false
+    }
+    
+    private static func canConnect(timeout: Int) async -> Bool
+    {
+        let tcpOptions = NWProtocolTCP.Options()
+        tcpOptions.connectionTimeout = timeout
+        
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             let connection = NWConnection(host: NWEndpoint.Host(tunnelHost), port: NWEndpoint.Port(integerLiteral: tunnelPort), using: NWParameters(tls: nil, tcp: tcpOptions))
             let queue = DispatchQueue(label: "io.altstore.reachability-probe")
             
@@ -216,13 +230,6 @@ final class OnDeviceClient: Sendable
             
             connection.start(queue: queue)
         }
-        
-        guard isReachable else
-        {
-            Logger.sideload.error("Device not reachable at \(tunnelHost, privacy: .public) — VPN tunnel likely down.")
-            return false
-        }
-        return true
     }
 }
 
@@ -238,6 +245,10 @@ private extension OnDeviceClient
     // Runs a device session on the shared background queue, suspending until it finishes. Sessions always run to completion.
     func perform<T>(withService service: Service, _ body: @escaping (OpaquePointer) throws -> T) async throws -> T
     {
+        // Keep answering WireGuard until we're done, even if AltStore enters the background.
+        WireGuardLoopback.shared.beginUsing()
+        defer { WireGuardLoopback.shared.endUsing() }
+        
         // Make sure the device is reachable (Wi-Fi + VPN on) before we touch the tunnel. (This also means a socket error later can't be blamed on the VPN.)
         guard await Self.isReachable() else { throw OperationError.vpnNotConnected() }
 
@@ -408,7 +419,7 @@ struct OnDeviceError: ALTLocalizedError
         switch self.code
         {
         case .invalidPairingFile, .pairingNotTrusted: return String(localized: "Reset remote AltServer in AltStore’s settings, then set it up again.")
-        case .connectionFailed: return String(localized: "Make sure Wi-Fi and LocalDevVPN are both connected, then try again.")
+        case .connectionFailed: return String(localized: "Make sure Wi-Fi and your loopback VPN (WireGuard or LocalDevVPN) are both connected, then try again.")
         case .serviceFailed: return String(localized: "Try again. If the problem continues, try restarting your device.")
         }
     }

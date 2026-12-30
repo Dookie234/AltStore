@@ -36,6 +36,8 @@ struct RemoteAltServerView: View
     @State
     private var isShowingClearConfirmation = false
     
+    private let configurationURL = try? WireGuardLoopback.makeConfigurationFile()
+    
     @Environment(\.dismiss)
     private var dismiss
 
@@ -54,9 +56,21 @@ struct RemoteAltServerView: View
                     }
                 }
             } footer: {
-                Text(isConnected ? "The remote AltServer is ready to sideload apps." : "Turn on Wi-Fi and LocalDevVPN to connect.")
+                Text(isConnected ? "The remote AltServer is ready to sideload apps." : "Turn on Wi-Fi and your loopback VPN (WireGuard or LocalDevVPN) to connect.")
             }
             .listSectionSpacing(10) // Visually differentiates sections of different types.
+            
+            if !isConnected
+            {
+                Section {
+                    Link("Get WireGuard", destination: WireGuardLoopback.appStoreURL)
+                    
+                    if let configurationURL
+                    {
+                        ShareLink("Add Loopback to WireGuard", item: configurationURL)
+                    }
+                }
+            }
             
             if let availableServers
             {

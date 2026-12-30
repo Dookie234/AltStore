@@ -1,0 +1,68 @@
+# Builds AltStore.ipa, ready to be signed by SideInstaller, AltServer or another sideloader.
+name: Build AltStore
+
+on:
+  push:
+    branches: [wireguard-loopback]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      # Xcode 27 dropped the old linker that libcurl.a needed, so repack it for the new one.
+      - name: Prepare for Xcode 27
+        run: |
+          set -euo pipefail
+          sed -i '' '/"-Wl,-ld_classic",/d' AltStore.xcodeproj/project.pbxproj
+          library="$PWD/Dependencies/libcurl/libcurl.a"
+          objects="$(mktemp -d)"
+          lipo "$library" -thin arm64 -output "$objects/arm64.a"
+          (cd "$objects" && ar x arm64.a && chmod 644 ./*.o && libtool -static -o "$library" ./*.o)
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -workspace AltStore.xcworkspace -scheme AltStore -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > build.log 2>&1 || { grep -E '(error|fatal error):' build.log | sort -u | head -50; tail -30 build.log; exit 1; }
+
+      # Sideloaders read the entitlements an app needs from its signature, so sign ad hoc with them.
+      - name: Package
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/AltStore.app Payload/
+          app=Payload/AltStore.app
+          find "$app/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 | xargs -0 -n1 codesign -f -s -
+          codesign -f -s - --entitlements AltWidget/AltWidgetExtension.entitlements "$app"/PlugIns/*.appex
+          codesign -f -s - --entitlements AltStore/AltStore.entitlements "$app"
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements - "$app"
+          ls "$app" "$app/PlugIns" "$app/Frameworks"
+          strings "$app/AltStore" | grep -F '127.0.0.1:51820'
+          zip -qry AltStore.ipa Payload
+          shasum -a 256 AltStore.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AltStore
+          path: AltStore.ipa
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore

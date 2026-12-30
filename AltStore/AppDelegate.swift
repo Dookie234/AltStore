@@ -71,6 +71,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         self.prepareImageCache()
         
         ServerManager.shared.startDiscovering()
+        self.prepareWireGuardLoopback()
         
         SecureValueTransformer.register()        
         
@@ -174,6 +175,18 @@ extension AppDelegate
 
 private extension AppDelegate
 {
+    func prepareWireGuardLoopback()
+    {
+        // These are posted for both app and scene lifecycles, and not when we're launched in the background.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            WireGuardLoopback.shared.setInForeground(true)
+        }
+        
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            WireGuardLoopback.shared.setInForeground(false)
+        }
+    }
+    
     func setTintColor()
     {
         self.window?.tintColor = .altPrimary
