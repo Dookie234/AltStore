@@ -11,11 +11,11 @@ permissions:
 
 jobs:
   build:
-    # The Xcode 27 runners aren't always available, so build with Xcode 26 too.
+    # GitHub often runs out of Apple silicon Macs, so build on Intel and with Xcode 26 too.
     strategy:
       fail-fast: false
       matrix:
-        runner: [xcode-27, macos-26]
+        runner: [xcode-27, macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
