@@ -31,7 +31,9 @@ struct RemoteAltServerView: View
     private var errorMessage = ""
     
     @State
-    private var isConnected = false
+    private var connectionStatus: OnDeviceConnection.Status?
+    
+    private var isConnected: Bool { connectionStatus == .connected }
 
     @State
     private var isShowingClearConfirmation = false
@@ -48,7 +50,7 @@ struct RemoteAltServerView: View
             Section {
                 LabeledContent("Status") {
                     HStack {
-                        Text(isConnected ? "Connected" : "Not Connected")
+                        Text(statusTitle)
                         Image(systemName: "circle.fill")
                             .font(.caption)
                             .foregroundStyle(isConnected ? Color.green : Color.red)
@@ -56,7 +58,7 @@ struct RemoteAltServerView: View
                     }
                 }
             } footer: {
-                Text(isConnected ? "The remote AltServer is ready to sideload apps." : "Turn on Wi-Fi and your loopback VPN (WireGuard or LocalDevVPN) to connect.")
+                Text(connectionStatus?.localizedDescription ?? String(localized: "Checking the connection…"))
             }
             .listSectionSpacing(10) // Visually differentiates sections of different types.
             
@@ -156,6 +158,17 @@ struct RemoteAltServerView: View
         } message: { Text(errorMessage) }
     }
 
+    private var statusTitle: LocalizedStringKey
+    {
+        switch connectionStatus
+        {
+        case nil: return "Checking…"
+        case .connected: return "Connected"
+        case .searching: return "Searching…"
+        default: return "Not Connected"
+        }
+    }
+
     private var isCustomSelected: Bool
     {
         guard let preferredURL, let availableServers else { return false }
@@ -242,7 +255,7 @@ private extension RemoteAltServerView
     {
         while true
         {
-            isConnected = await OnDeviceClient.isReachable()
+            connectionStatus = await OnDeviceConnection.shared.status()
             
             do
             {

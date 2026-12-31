@@ -294,6 +294,9 @@ private extension RemoteAltServerSetupView
         @State
         private var isVPNConnected: Bool
         
+        @State
+        private var connectionStatus: OnDeviceConnection.Status?
+        
         @Environment(\.openURL)
         private var openURL
         
@@ -316,6 +319,14 @@ private extension RemoteAltServerSetupView
                 if isVPNConnected
                 {
                     GlassBadge(content: Text("\(Image(systemName: "circle.fill")) Connected"), color: .green)
+                }
+                else if let connectionStatus
+                {
+                    Text(connectionStatus.localizedDescription)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
                 }
             } buttons: {
                 if isVPNConnected
@@ -350,7 +361,8 @@ private extension RemoteAltServerSetupView
                 // Keep checking, since WireGuard can take a few seconds to connect after the user comes back to the app.
                 while !Task.isCancelled
                 {
-                    isVPNConnected = await OnDeviceClient.isReachable()
+                    connectionStatus = await OnDeviceConnection.shared.status()
+                    isVPNConnected = (connectionStatus == .connected)
                     try? await Task.sleep(for: .seconds(2))
                 }
             }

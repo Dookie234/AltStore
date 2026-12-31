@@ -17,6 +17,8 @@
 		825E55C6302D5A2700392655 /* IDevice in Frameworks */ = {isa = PBXBuildFile; productRef = 825E55C5302D5A2700392655 /* IDevice */; };
 		825E55C8302D621900392655 /* OnDeviceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825E55C7302D621900392655 /* OnDeviceClient.swift */; };
 		A17E57A000000000000000B1 /* WireGuardLoopback.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E57A000000000000000F1 /* WireGuardLoopback.swift */; };
+		A17E57A000000000000000B3 /* PairingServiceFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E57A000000000000000F3 /* PairingServiceFinder.swift */; };
+		A17E57A000000000000000B4 /* OnDeviceConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E57A000000000000000F4 /* OnDeviceConnection.swift */; };
 		A17E57A000000000000000B2 /* WireGuardResponder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A17E57A000000000000000F2 /* WireGuardResponder.swift */; };
 		825E55CC302E69CE00392655 /* RemoteAltServerSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825E55CB302E69CE00392655 /* RemoteAltServerSetupView.swift */; };
 		826DFD67304B80080046A042 /* RemoteAltServerSetupComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 826DFD66304B80080046A042 /* RemoteAltServerSetupComponents.swift */; };
@@ -866,6 +868,8 @@
 		823E345D305A00E900EBB2DE /* LocalAnisetteDataManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAnisetteDataManager.swift; sourceTree = "<group>"; };
 		825E55C7302D621900392655 /* OnDeviceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceClient.swift; sourceTree = "<group>"; };
 		A17E57A000000000000000F1 /* WireGuardLoopback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WireGuardLoopback.swift; sourceTree = "<group>"; };
+		A17E57A000000000000000F3 /* PairingServiceFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingServiceFinder.swift; sourceTree = "<group>"; };
+		A17E57A000000000000000F4 /* OnDeviceConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceConnection.swift; sourceTree = "<group>"; };
 		A17E57A000000000000000F2 /* WireGuardResponder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WireGuardResponder.swift; sourceTree = "<group>"; };
 		825E55CB302E69CE00392655 /* RemoteAltServerSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteAltServerSetupView.swift; sourceTree = "<group>"; };
 		826DFD66304B80080046A042 /* RemoteAltServerSetupComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteAltServerSetupComponents.swift; sourceTree = "<group>"; };
@@ -2198,6 +2202,8 @@
 				D5399FAF2BE56B120038DDEF /* JoinPatreonViewController.xib */,
 				825E55C7302D621900392655 /* OnDeviceClient.swift */,
 				A17E57A000000000000000F1 /* WireGuardLoopback.swift */,
+				A17E57A000000000000000F3 /* PairingServiceFinder.swift */,
+				A17E57A000000000000000F4 /* OnDeviceConnection.swift */,
 				A17E57A000000000000000F2 /* WireGuardResponder.swift */,
 			);
 			path = "Managing Apps";
@@ -3829,6 +3835,8 @@
 				BFE6326C22A86FF300F30809 /* AuthenticationOperation.swift in Sources */,
 				825E55C8302D621900392655 /* OnDeviceClient.swift in Sources */,
 				A17E57A000000000000000B1 /* WireGuardLoopback.swift in Sources */,
+				A17E57A000000000000000B3 /* PairingServiceFinder.swift in Sources */,
+				A17E57A000000000000000B4 /* OnDeviceConnection.swift in Sources */,
 				A17E57A000000000000000B2 /* WireGuardResponder.swift in Sources */,
 				BFF435D8255CBDAB00DD724F /* ALTApplication+AltStoreApp.swift in Sources */,
 				BF4B78FE24B3D1DB008AB4AC /* SceneDelegate.swift in Sources */,

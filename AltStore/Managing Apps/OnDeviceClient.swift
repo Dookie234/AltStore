@@ -7,7 +7,6 @@
 //
 
 import Foundation
-import Network
 import IDevice
 import AltStoreCore
 import AltSign
@@ -15,16 +14,16 @@ import AltSign
 /// Installs apps and manages provisioning profiles on this device itself, over the loopback VPN. Each operation opens and closes its own tunnel.
 final class OnDeviceClient: Sendable
 {
-    private static let tunnelHost = "10.7.0.1" // The address the VPN (LocalDevVPN or WireGuard) assigns to this device (must match the VPN's configured address).
-    private static let tunnelPort: UInt16 = 49152 // The fixed port iOS's pairing service listens on.
+    private static let tunnelHost = OnDeviceConnection.host // The address the VPN (LocalDevVPN or WireGuard) assigns to this device (must match the VPN's configured address).
     
-    private static let tunnelAddress: sockaddr_in = {
+    private static func makeTunnelAddress() -> sockaddr_in
+    {
         var address = sockaddr_in()
         address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = tunnelPort.bigEndian
+        address.sin_port = OnDeviceConnection.shared.port.bigEndian
         inet_pton(AF_INET, tunnelHost, &address.sin_addr)
         return address
-    }()
+    }
     
     private let pairingFileData: Data
     
@@ -180,55 +179,18 @@ final class OnDeviceClient: Sendable
     @concurrent
     static func isReachable() async -> Bool
     {
-        WireGuardLoopback.shared.beginUsing()
-        defer { WireGuardLoopback.shared.endUsing() }
-        
-        // Give up if the device hasn't responded in a second. Normally connects in a few ms.
-        if await self.canConnect(timeout: 1) { return true }
-        
-        // WireGuard only retries its handshake every 5 seconds, so give it time if the tunnel is on but not ready yet.
-        if WireGuardLoopback.isTunnelActive, await self.canConnect(timeout: 6) { return true }
-        
-        Logger.sideload.error("Device not reachable at \(tunnelHost, privacy: .public) — VPN tunnel likely down.")
-        return false
-    }
-    
-    private static func canConnect(timeout: Int) async -> Bool
-    {
-        let tcpOptions = NWProtocolTCP.Options()
-        tcpOptions.connectionTimeout = timeout
-        
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let connection = NWConnection(host: NWEndpoint.Host(tunnelHost), port: NWEndpoint.Port(integerLiteral: tunnelPort), using: NWParameters(tls: nil, tcp: tcpOptions))
-            let queue = DispatchQueue(label: "io.altstore.reachability-probe")
-            
-            // We can only resume the continuation once, so stop listening for state changes before we do.
-            @Sendable func finish(_ result: Bool)
+        while true
+        {
+            switch await OnDeviceConnection.shared.status()
             {
-                connection.stateUpdateHandler = nil
-                connection.cancel()
-                continuation.resume(returning: result)
+            case .connected: return true
+            case .searching: try? await Task.sleep(for: .seconds(1)) // Takes about a minute, and only happens once until the device restarts.
+            case let status:
+                Logger.sideload.error("Device not reachable at \(tunnelHost, privacy: .public). \(status.localizedDescription, privacy: .public)")
+                return false
             }
             
-            connection.stateUpdateHandler = { (state) in
-                switch state
-                {
-                case .ready: finish(true)
-                case .waiting(let error):
-                    // https://developer.apple.com/documentation/network/nwconnection/state-swift.enum/waiting(_:)
-                    // Waiting means "no route to the device right now." Signals VPN is off.
-                    Logger.sideload.error("Couldn't reach the device. \(error.localizedDescription, privacy: .public)")
-                    finish(false)
-                    
-                case .failed(let error):
-                    Logger.sideload.error("Reachability probe failed. \(error.localizedDescription, privacy: .public)")
-                    finish(false)
-                    
-                default: break // Still connecting (.setup/.preparing), or the .cancelled we trigger in finish().
-                }
-            }
-            
-            connection.start(queue: queue)
+            if Task.isCancelled { return false }
         }
     }
 }
@@ -277,7 +239,7 @@ private extension OnDeviceClient
         defer { rp_pairing_file_free(pairingFile) } // tunnel_create_rppairing only borrows the file, so we have to free it ourselves.
         
         // 2. Open the encrypted tunnel to the device through the VPN and perform the RSD handshake.
-        var address = Self.tunnelAddress
+        var address = Self.makeTunnelAddress()
         let addressSize = idevice_socklen_t(MemoryLayout<sockaddr_in>.size)
         
         var adapter: OpaquePointer?

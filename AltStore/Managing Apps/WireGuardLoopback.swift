@@ -47,6 +47,8 @@ final class WireGuardLoopback: @unchecked Sendable
     private var isInForeground = false
     private var isStopping = false
     private var isRetryScheduled = false
+    private var lastPacketDate: Date?
+    private var lastReplyDate: Date?
     
     private init()
     {
@@ -89,18 +91,22 @@ final class WireGuardLoopback: @unchecked Sendable
         }
     }
     
+    struct Activity
+    {
+        var isListening: Bool // Otherwise another app is answering the tunnel.
+        var lastPacketDate: Date?
+        var lastReplyDate: Date? // We only reply to packets from the right tunnel.
+    }
+    
+    var activity: Activity
+    {
+        self.queue.sync { Activity(isListening: self.source != nil, lastPacketDate: self.lastPacketDate, lastReplyDate: self.lastReplyDate) }
+    }
+    
     /// Whether the tunnel is turned on in the WireGuard app.
     static var isTunnelActive: Bool
     {
-        var interfaces: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&interfaces) == 0 else { return false }
-        defer { freeifaddrs(interfaces) }
-        
-        let tunnelAddress = inet_addr(self.tunnelAddress)
-        return sequence(first: interfaces, next: { $0?.pointee.ifa_next }).contains { interface in
-            guard let address = interface?.pointee.ifa_addr, address.pointee.sa_family == sa_family_t(AF_INET) else { return false }
-            return address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr == tunnelAddress }
-        }
+        NetworkInterfaces.addresses.contains { $0.address == self.tunnelAddress }
     }
     
     /// Writes the tunnel's configuration to a file the WireGuard app can import. The file's name becomes the tunnel's.
@@ -209,7 +215,9 @@ private extension WireGuardLoopback
                 return
             }
             
+            self.lastPacketDate = Date()
             guard let reply = self.responder.reply(to: Array(self.buffer[..<count])) else { continue }
+            self.lastReplyDate = Date()
             
             // If this fails the packet is lost, which TCP recovers from.
             _ = withUnsafePointer(to: &sender) { pointer in

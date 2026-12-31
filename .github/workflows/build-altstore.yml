@@ -24,6 +24,12 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Test the connection code
+        timeout-minutes: 5
+        run: |
+          swiftc -swift-version 5 -o "$RUNNER_TEMP/tests" "AltStore/Managing Apps/PairingServiceFinder.swift" .github/tests/main.swift
+          "$RUNNER_TEMP/tests"
+
       # Xcode 27 dropped the old linker that libcurl.a needed, so repack it for the new one.
       - name: Prepare for Xcode 27
         run: |
